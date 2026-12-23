@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cronicas do rascunho</title>
-  <meta name="description"Técnico e prático por natureza, mas convicto de que questionar e refletir é o que nos permite viver por completo.">
-
+  <meta name="description" content="Técnico e prático por natureza, mas convicto de que questionar e refletir é o que nos permite viver por completo.">
 
   <!-- Prévia do link no WhatsApp (estática no HTML, pois o WhatsApp não executa JavaScript) -->
   <meta property="og:title" content="Cronicas do rascunho">
@@ -112,6 +111,13 @@
     .conteudo h3 { font-size: 1.1rem; }
     .conteudo h4 { font-size: 1rem; }
 
+    /* Quando não há titulo no objeto, o primeiro # do .md assume o destaque */
+    .post-sem-titulo .conteudo > h1:first-child {
+      margin: .25rem 0 1.25rem;
+      font-size: 1.45rem;
+      line-height: 1.3;
+    }
+
     .conteudo p,
     .conteudo ul,
     .conteudo ol,
@@ -190,6 +196,12 @@
     /* Fallback caso o parser Markdown não carregue */
     .conteudo.texto-puro { white-space: pre-wrap; }
 
+    .conteudo.carregando,
+    .conteudo.erro-carregamento {
+      color: var(--suave);
+      font-size: .95rem;
+    }
+
     .tags {
       display: flex;
       flex-wrap: wrap;
@@ -224,35 +236,36 @@
 
   <script>
     /* =================================================================
-       SUAS PUBLICAÇÕES
+       ÍNDICE DAS SUAS PUBLICAÇÕES
        =================================================================
-       Para adicionar uma nova postagem, copie o MODELO abaixo e cole
-       logo após a linha "COLE NOVAS POSTAGENS AQUI".
-       A ordem no array não importa: o site ordena pela data.
+       1. Salve o arquivo .md na raiz do repositório (mesma pasta deste
+          index.html).
+       2. Copie o MODELO abaixo e cole logo após a linha
+          "COLE NOVAS POSTAGENS AQUI".
 
-       MODELO:
+       MODELO (arquivo .md externo):
 
        {
-         titulo: "Título da postagem",
+         titulo: "",                          // vazio usa o "# Título" do .md
          data: "2026-12-31",                  // formato AAAA-MM-DD
-         hashtags: ["reflexao", "pratica"],   // minúsculas, sem acento, sem #
-         conteudo: `
-Escreva seu texto aqui em **Markdown**.
-`
+         hashtags: ["reflexao", "pratica"],   // minúsculas, sem acento, sem # (pode ficar [])
+         arquivo: "2026-12-31-meu-post.md"    // nome exato do arquivo na raiz
        },
 
-       DICAS DENTRO DE conteudo:
-       - Comece as linhas na margem esquerda (4 espaços viram código).
-       - Para blocos de código, use ~~~ (três tis).
-       - Para código inline, use \`assim\` (escapando a crase com \).
-       - Para uma barra invertida literal, use duas: \\
-       - Para escrever ${ literalmente, use \${
-       - Para fechar tag script, escreva <\/script>
+       A ordem no array não importa: o site ordena pela data.
+       Na mesma data, o item que estiver mais acima aparece primeiro.
        ================================================================= */
 
     const postagens = [
 
       // >>>>>>>>>> COLE NOVAS POSTAGENS AQUI <<<<<<<<<<
+
+      {
+        titulo: "",
+        data: "2026-12-23",
+        hashtags: [],
+        arquivo: "2026-12-23-discurso-de-urgencia.md"
+      },
 
       {
         titulo: "Por aqui encerramos",
@@ -273,25 +286,73 @@ Obrigado por ter chegado até aqui e dedicado um tempo à leitura.
        RENDERIZAÇÃO (não é necessário editar daqui para baixo)
        ================================================================= */
 
+    let execucaoAtual = 0;
+
     // Uso: renderizar()           -> exibe todas as publicações
     //      renderizar("pratica")  -> filtra somente as que têm essa tag
-    function renderizar(filtroTag) {
+    async function renderizar(filtroTag) {
+      const id = ++execucaoAtual;
       const area = document.getElementById("publicacoes");
 
       const lista = postagens
-        .filter(post => !filtroTag || post.hashtags.includes(filtroTag))
+        .filter(post => {
+          const tags = Array.isArray(post.hashtags) ? post.hashtags : [];
+          return !filtroTag || tags.includes(filtroTag);
+        })
         .sort((a, b) => b.data.localeCompare(a.data));
 
-      area.replaceChildren(...lista.map(criarPublicacao));
-
       if (lista.length === 0) {
-        area.append(criarElemento("p", "Nenhuma publicação encontrada.", "aviso"));
+        area.replaceChildren(criarElemento("p", "Nenhuma publicação encontrada.", "aviso"));
+        return;
+      }
+
+      const itens = lista.map(post => ({ post, elemento: criarPublicacao(post) }));
+      area.replaceChildren(...itens.map(item => item.elemento));
+
+      await Promise.all(
+        itens.map(async ({ post, elemento }) => {
+          if (!post.arquivo) return;
+          const conteudo = elemento.querySelector(".conteudo");
+
+          try {
+            const markdown = await carregarMarkdown(post.arquivo);
+            if (id !== execucaoAtual) return;
+            exibirMarkdown(conteudo, markdown);
+          } catch (erro) {
+            if (id !== execucaoAtual) return;
+            conteudo.classList.remove("carregando");
+            conteudo.textContent = `Não foi possível carregar o arquivo "${post.arquivo}".`;
+            conteudo.classList.add("erro-carregamento");
+            console.error(erro);
+          }
+        })
+      );
+    }
+
+    async function carregarMarkdown(caminho) {
+      const url = caminho.split("/").map(encodeURIComponent).join("/");
+      const resposta = await fetch(url, { cache: "no-cache" });
+      if (!resposta.ok) {
+        throw new Error(`HTTP ${resposta.status} ao carregar ${caminho}`);
+      }
+      return await resposta.text();
+    }
+
+    function exibirMarkdown(container, texto) {
+      container.classList.remove("carregando", "erro-carregamento");
+      const limpo = texto.trim();
+      if (window.marked) {
+        container.innerHTML = marked.parse(limpo);
+      } else {
+        container.textContent = limpo;
+        container.classList.add("texto-puro");
       }
     }
 
     function criarPublicacao(post) {
       const artigo = criarElemento("article", "", "post");
-      artigo.dataset.tags = post.hashtags.join(" ");
+      const tagsLista = Array.isArray(post.hashtags) ? post.hashtags : [];
+      artigo.dataset.tags = tagsLista.join(" ");
 
       const [ano, mes, dia] = post.data.split("-").map(Number);
       const data = criarElemento(
@@ -303,20 +364,30 @@ Obrigado por ter chegado até aqui e dedicado um tempo à leitura.
         })
       );
       data.dateTime = post.data;
+      artigo.append(data);
 
-      const conteudo = criarElemento("div", "", "conteudo");
-      if (window.marked) {
-        conteudo.innerHTML = marked.parse(post.conteudo.trim());
+      if (post.titulo && post.titulo.trim()) {
+        artigo.append(criarElemento("h2", post.titulo.trim(), "post-titulo"));
       } else {
-        conteudo.textContent = post.conteudo.trim();
-        conteudo.classList.add("texto-puro");
+        artigo.classList.add("post-sem-titulo");
       }
 
-      const tags = criarElemento("ul", "", "tags");
-      tags.setAttribute("aria-label", "Hashtags");
-      tags.append(...post.hashtags.map(tag => criarElemento("li", "#" + tag)));
+      const conteudo = criarElemento("div", "", "conteudo");
+      if (post.arquivo) {
+        conteudo.textContent = "Carregando publicação...";
+        conteudo.classList.add("carregando");
+      } else if (post.conteudo) {
+        exibirMarkdown(conteudo, post.conteudo);
+      }
+      artigo.append(conteudo);
 
-      artigo.append(data, criarElemento("h2", post.titulo, "post-titulo"), conteudo, tags);
+      if (tagsLista.length > 0) {
+        const tags = criarElemento("ul", "", "tags");
+        tags.setAttribute("aria-label", "Hashtags");
+        tags.append(...tagsLista.map(tag => criarElemento("li", "#" + tag)));
+        artigo.append(tags);
+      }
+
       return artigo;
     }
 
@@ -331,4 +402,3 @@ Obrigado por ter chegado até aqui e dedicado um tempo à leitura.
   </script>
 </body>
 </html>
-
