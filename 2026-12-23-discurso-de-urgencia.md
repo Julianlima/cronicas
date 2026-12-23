@@ -28,4 +28,4 @@ Ler relatórios institucionais, anúncios de cursos e manchetes de mercado faz p
 
 ---
 
-Quem sabe daqui a dez ou vinte anos, alguém vai reler os alertas de hoje sobre inteligência artificial ou transição energética com a mesma crítica com que lemos as de 2006 hoje. A incerteza vai continuar, resta saber se vamos aprender a tratar trabalho e formação com menos alarde e mais pé no chão.
+Quem sabe daqui a dez ou vinte anos, alguém vai reler os alertas de hoje sobre inteligência artificial ou transição energética com a mesma crítica com que lemos as de 2006 agora. A incerteza vai continuar, resta saber se vamos aprender a tratar trabalho e formação com menos alarde e mais pé no chão.
